@@ -1,59 +1,66 @@
-# extra loss fuciton
+# Loss functions for binary (fire / no fire) segmentation
+#
+# based on: https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/loss.py
+# Inputs: logits (B, 1, H, W) raw model output (no sigmoid)
+#         y      (B, H, W)    0 = no fire, 1 = fire, -1 = ignore (ocean / excluded pixels)
 
-# based on: https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/train_unet2d.py
+#--------------------------------------------------------------------------------------
+# Imports
+#--------------------------------------------------------------------------------------
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
 
-#----------------------------------------------------------------------------------------------
-# loss functions from https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/train_unet2d.py
-#----------------------------------------------------------------------------------------------
+#--------------------------------------------------------------------------------------
+# ...
+#--------------------------------------------------------------------------------------
+ 
+IGNORE_INDEX = -1
+ 
+ 
+def _valid_pixels(logits, y):
+    """Flatten to the valid (y != -1) pixels: returns 1D logits and 1D float targets."""
+    logits = logits.squeeze(1)                    # (B, 1, H, W) -> (B, H, W)
+    valid = y != IGNORE_INDEX
+    return logits[valid], y[valid].float()
+
+#--------------------------------------------------------------------------------------
+# loss functions from https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/loss.py
+#--------------------------------------------------------------------------------------
+
+class BCELoss(nn.Module):
+    def __init__(self, pos_weight=None):
+        """pos_weight: e.g. 10.0 to weight fire pixels 10x (fire is rare)."""
+        super().__init__()
+        self.register_buffer("pos_weight", None if pos_weight is None else torch.tensor([float(pos_weight)]))
+ 
+    def forward(self, logits, y):
+        p, t = _valid_pixels(logits, y)
+        if t.numel() == 0:                        # patch without any valid pixel (e.g. only ocean)
+            return logits.sum() * 0.0
+        return F.binary_cross_entropy_with_logits(p, t, pos_weight=self.pos_weight)
         
+ 
 class DiceLoss(nn.Module):
-    def __init__(self, smooth=1e-6, reduction='mean'):
-        """
-        Dice Loss for binary segmentation tasks.
-        
-        Parameters:
-        - smooth: Smoothing factor to avoid division by zero (default is 1e-6).
-        - reduction: 'mean' or 'sum' to apply reduction over batch.
-        """
-        super(DiceLoss, self).__init__()
+    def __init__(self, smooth=1.0):
+        super().__init__()
         self.smooth = smooth
-        self.reduction = reduction
-
-    def forward(self, preds, targets):
-        """
-        Parameters:
-        - preds: Predictions (logits before sigmoid), shape: (batch_size, 1, height, width, ...)
-        - targets: Ground truth labels (binary 0 or 1), shape: (batch_size, 1, height, width, ...)
-        """
-        # Apply sigmoid to convert logits to probabilities
-        preds = torch.sigmoid(preds)
-
-        # Flatten the tensors to compute dice over the entire volume
-        preds = preds.view(-1)
-        targets = targets.view(-1)
-
-        # Calculate intersection and union
-        intersection = (preds * targets).sum()
-        total = preds.sum() + targets.sum()
-
-        # Compute Dice score and Dice loss
-        dice_score = (2.0 * intersection + self.smooth) / (total + self.smooth)
-        dice_loss = 1 - dice_score
-
-        # Apply reduction ('mean' or 'sum')
-        if self.reduction == 'mean':
-            return dice_loss.mean()
-        elif self.reduction == 'sum':
-            return dice_loss.sum()
-        else:
-            return dice_loss
+ 
+    def forward(self, logits, y):
+        p, t = _valid_pixels(logits, y)
+        if t.numel() == 0:
+            return logits.sum() * 0.0
+        p = torch.sigmoid(p)
+        intersection = (p * t).sum()
+        return 1 - (2.0 * intersection + self.smooth) / (p.sum() + t.sum() + self.smooth)
 
 
 class BCEDiceLoss(nn.Module):
-    def __init__(self, smooth=1e-6, bce_weight=0.5, dice_weight=0.5):
+    def __init__(self, smooth=1e-6, bce_weight=0.5, dice_weight=0.5, pos_weight=None):
         super(BCEDiceLoss, self).__init__()
-        self.bce = nn.BCEWithLogitsLoss()
+        self.bce = BCELoss(pos_weight)
         self.dice = DiceLoss(smooth=smooth)
         self.bce_weight = bce_weight
         self.dice_weight = dice_weight
@@ -67,11 +74,11 @@ class BCEDiceLoss(nn.Module):
 # get loss - two possible loss functions - switch between them
 #----------------------------------------------------------------------------------------------
 
-def get_loss(loss_name):
+def get_loss(loss_name, pos_weight=None):
     loss_name = loss_name.lower()
     if loss_name == "bce":
-        return nn.BCEWithLogitsLoss()
+        return BCEloss(pos_weight)
     elif loss_name == "bce_dice":
-        return BCEDiceLoss()
+        return BCEDiceLoss(pos_weight=pos_weight)
     else:
         raise ValueError(f"Unknown loss function: {loss_name}")
