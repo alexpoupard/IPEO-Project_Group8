@@ -1,6 +1,6 @@
 # Loss functions for binary (fire / no fire) segmentation
 #
-# based on: https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/loss.py
+# based on: Anastasiou, Nikolaos, Spyros Kondylatos, and Ioannis Papoutsis. 2026. “Wildfire Spread Forecasting with Deep Learning.” IEEE Access 14: 51361-51373. IEEE. https://github.com/Orion-AI-Lab/WildFireSpread/tree/main
 # Inputs: logits (B, 1, H, W) raw model output (no sigmoid)
 #         y      (B, H, W)    0 = no fire, 1 = fire, -1 = ignore (ocean / excluded pixels)
 
@@ -26,9 +26,9 @@ def _valid_pixels(logits, y):
     valid = y != IGNORE_INDEX
     return logits[valid], y[valid].float()
 
-#--------------------------------------------------------------------------------------
+#--------------------------------------------------------------------------------------------
 # loss functions from https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/loss.py
-#--------------------------------------------------------------------------------------
+#--------------------------------------------------------------------------------------------
 
 class BCELoss(nn.Module):
     def __init__(self, pos_weight=None):
@@ -71,13 +71,13 @@ class BCEDiceLoss(nn.Module):
         return (self.bce_weight * bce_loss) + (self.dice_weight * dice_loss)
 
 #---------------------------------------------------------------------------------------------
-# get loss - two possible loss functions - switch between them
+# get loss - two possible loss functions - allows to switch between them
 #----------------------------------------------------------------------------------------------
 
 def get_loss(loss_name, pos_weight=None):
     loss_name = loss_name.lower()
     if loss_name == "bce":
-        return BCEloss(pos_weight)
+        return BCELoss(pos_weight)
     elif loss_name == "bce_dice":
         return BCEDiceLoss(pos_weight=pos_weight)
     else:

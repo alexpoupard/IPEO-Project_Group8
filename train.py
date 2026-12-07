@@ -1,9 +1,10 @@
 # Model training
 # based on: ex9_solution.ipynb, ex8_solution.ipynb
-# and: https://github.com/milesial/Pytorch-UNet/blob/master/train.py and https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/train_unet2d.py
+# and inspired by: Anastasiou, Nikolaos, Spyros Kondylatos, and Ioannis Papoutsis. 2026. “Wildfire Spread Forecasting with Deep Learning.” IEEE Access 14: 51361-51373. IEEE. https://github.com/Orion-AI-Lab/WildFireSpread/tree/main/train_unet2d.py
+# and Milesial. n.d. “Pytorch-UNet.” GitHub Repository. Accessed December 7, 2026. https://github.com/milesial/Pytorch-UNet/train-py
 
 # This file only contains functions. All settings (model, loss, learning rate, epochs, device, ...)
-# are chosen in the notebook and passed in as arguments.
+# are chosen in the notebook, combined by config.py passed in as arguments.
 #
 # Usage:
 #   model = UNet_1(n_channels).to(device)
@@ -96,7 +97,7 @@ def validate_epoch(val_dl, model, criterion, device):
 # Training function
 #---------------------------------------------------------------------------
 
-def train(model, train_dl, val_dl, optimizer, criterion, num_epochs, device, save_patch)"best_model.pth"): # here the optimizer is defiend
+def train(model, train_dl, val_dl, optimizer, criterion, num_epochs, device, save_path ="best_model.pth"): # here the optimizer is defiend
     model.to(device)
     stats = []
     best_val_loss = float("inf")

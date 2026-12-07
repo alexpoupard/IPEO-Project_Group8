@@ -1,6 +1,6 @@
 # Semantic segmentation model: U-Net
 # UNet_1 is based on: Arora, Aman. 2020. “U-Net A PyTorch Implementation in 60 Lines of Code.” Aman Arora’s Blog. August 30, 2020. https://amaarora.github.io/posts/2020-09-13-unet.html.
-# UNet_2 is the UNet2D from: https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/model.py 
+# UNet_2 is the UNet2D from: Anastasiou, Nikolaos, Spyros Kondylatos, and Ioannis Papoutsis. 2026. “Wildfire Spread Forecasting with Deep Learning.” IEEE Access 14: 51361-51373. IEEE. https://github.com/Orion-AI-Lab/WildFireSpread/tree/main
 
 
 # Both models: call as  UNet_x(n_channels)  ->  output (B, n_classes, H, W), raw logits (no sigmoid/softmax)
@@ -9,10 +9,8 @@
 
 # Data: 14 input channels, patches of 20 x 20 pixels (H = W = 20).
 # 20 can only be halved twice (20 -> 10 -> 5), so the default depth is 2 (UNet_1: depth=2, UNet_2: two filter widths).
-# Deeper variants also work: the input is padded (reflect) to a multiple of the total pooling factor
-# and the output is cropped back to H x W.
+# For deeper vairants: the input is padded (reflect) to a multiple of the total pooling factor and the output is cropped back to H x W.
  
-# Filter widths must double from stage to stage (e.g. 32, 64, 128).
 
 #---------------------------------------------------------------------------
 # Imports
@@ -24,7 +22,7 @@ import torch.nn.functional as F
 
 
 #---------------------------------------------------------------------------
-# Allow depth > 2
+# Allow for depth > 2
 #---------------------------------------------------------------------------
 
 def pad_to_multiple(x, m):
@@ -32,9 +30,10 @@ def pad_to_multiple(x, m):
     ph, pw = (-x.shape[-2]) % m, (-x.shape[-1]) % m
     return F.pad(x, (0, pw, 0, ph), mode="reflect") if (ph or pw) else x
 
-#---------------------------------------------------------------------------
-# UNet_1
-#---------------------------------------------------------------------------
+#-------------------------------------------------------------------------------------------
+# UNet_1 
+# slightly adapted version of https://amaarora.github.io/posts/2020-09-13-unet.html
+#-------------------------------------------------------------------------------------------
 
 class Block(nn.Module):
     def __init__(self, in_ch, out_ch):
@@ -95,10 +94,10 @@ class UNet_1(nn.Module):
         out = self.head(self.decoder(f[-1], f[-2::-1]))
         return out[..., :H, :W]                                 # crop back to the input size
 
-#---------------------------------------------------------------------------
+#----------------------------------------------------------------------------------------------------------------
 # UNet_2 
-# (UNet2D from https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/model.py)
-#---------------------------------------------------------------------------
+# slightly adapted version of UNet2D from https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/unet/model.py
+#----------------------------------------------------------------------------------------------------------------
 
 class UNet_2(nn.Module):
 

@@ -1,12 +1,13 @@
 # Builds everything that depends on an experiment config: model, loss and optimizer.
 #
+# keep the Notebook as clean as possible
+#
 # Usage in the notebook:
-#   config1 = dict(BASE, name="unet1_bce_adam")                       # BASE with changes
+#   config1 = dict(BASE, name="unet1_bce_sgd")                       # BASE with changes
 #   config2 = dict(BASE, name="unet2_bce_adam", model="unet2")
 #   model, criterion, optimizer = build(config1, N_CHANNELS, device)
 
 from torch.optim import Adam, SGD
-
 from model import UNet_1, UNet_2
 from loss import get_loss
 
@@ -18,7 +19,7 @@ BASE = dict(
     dropout=0.3,                # only used by unet2
     loss="bce",                 # "bce" or "bce_dice"
     pos_weight=None,            # e.g. 10.0 to weight fire pixels more (fire is rare)
-    optimizer="adam",           # "adam" or "sgd"
+    optimizer="sgd",           # "adam" or "sgd"
     lr=1e-3,
     weight_decay=1e-4,
     epochs=50,
