@@ -22,7 +22,7 @@ BASE = dict(
     optimizer="adam",           # "adam" optional use "sgd" (adam is also used in https://github.com/Orion-AI-Lab/WildFireSpread/blob/main/train_unet2d.py) adam is a adaptive optimizer
     lr=1e-3,
     weight_decay=1e-4,
-    epochs=50,                  # increase once training works better
+    epochs=20,                  # increase once training works better
 )
 
 

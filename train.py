@@ -47,7 +47,7 @@ def training_step(batch, model, optimizer, criterion, device):
  
     return loss
  
-'''
+
 # Training epoch from ex9_solution.ipynb
 #---------------------------------------------------------------------------
  
@@ -62,7 +62,6 @@ def train_epoch(train_dl, model, optimizer, criterion, device):
     # return averaged losses
     return np.mean(losses)
 
-'''
     
 #---------------------------------------------------------------------------
 # Validation & prediction step from ex9_solution.ipynb
@@ -99,7 +98,7 @@ def validate_epoch(val_dl, model, criterion, device):
 # Training function - adapt use num_iters instd. of num_epochs
 #---------------------------------------------------------------------------
 
-def train(model, train_dl, val_dl, optimizer, criterion, num_iters, device, save_path ="best_model.pth"): # num_iters instd. of num_epochs
+def train(model, train_dl, val_dl, optimizer, criterion, num_epochs, device, save_path ="best_model.pth"): # num_iters and eval_every instd. of num_epochs
     model.to(device)
     stats = []
     best_val_loss = float("inf")
