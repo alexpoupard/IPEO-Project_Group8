@@ -7,8 +7,9 @@
 
 # n_classes=1 (binary segmentation: fire / no fire) 
 
-# Data: 14 input channels, patches of 20 x 20 pixels (H = W = 20).
-# 20 can only be halved twice (20 -> 10 -> 5), so the default depth is 2 (UNet_1: depth=2, UNet_2: two filter widths).
+# C (channels) set by Dataset --> C = 12 (lat/lon are dropped)
+# x of shape (B, 12, 20, 20) and y of shape (B, 20, 20), with B = batch size (32 in the notebook)
+# 20 can only be halved evenly twice (20 -> 10 -> 5), so the default depth is 2 (UNet_1: depth=2, UNet_2: two filter widths).
 # For deeper vairants: the input is padded (reflect) to a multiple of the total pooling factor and the output is cropped back to H x W.
  
 

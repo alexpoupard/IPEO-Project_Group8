@@ -15,8 +15,8 @@
  
 # B(batch size) set by dataloader
 # H, W (patch height and width) set by Dataset, H = 20, W = 20
-# C (channels) set by Dataset --> C = 14
-# x of shape (16, 14, 20, 20) and y of shape (16, 20, 20)
+# C (channels) set by Dataset --> C = 12 (lat/lon are dropped)
+# x of shape (B, 12, 20, 20) and y of shape (B, 20, 20), with B = batch size (32 in the notebook)
 
 #---------------------------------------------------------------------------
 # Imports

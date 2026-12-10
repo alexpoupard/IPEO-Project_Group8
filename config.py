@@ -22,7 +22,7 @@ BASE = dict(
     optimizer="sgd",           # "adam" or "sgd"
     lr=1e-3,
     weight_decay=1e-4,
-    epochs=50,
+    epochs=50,                  # increase once training works better
 )
 
 
