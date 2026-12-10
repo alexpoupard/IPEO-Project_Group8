@@ -21,9 +21,20 @@
 #---------------------------------------------------------------------------
 # Imports
 #---------------------------------------------------------------------------
+import os
+import time
+
 import numpy as np
 import torch
 from tqdm.auto import tqdm
+
+
+def _sync(device):
+    if torch.device(device).type == "cuda":
+        torch.cuda.synchronize()
+
+def count_parameters(model):
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 #---------------------------------------------------------------------------
 # Training step from ex8_solution.ipynb 
@@ -92,38 +103,63 @@ def validate_epoch(val_dl, model, criterion, device):
     # return averaged losses
     return np.mean(losses)
  
-
+ 
+#---------------------------------------------------------------------------
+# Inference time
+#---------------------------------------------------------------------------
+@torch.no_grad()
+def inference_time(model, dl, device):
+    """Average forward-pass time in ms per sample (data loading not included)."""
+    model.eval()
+    x0 = next(iter(dl))[0].to(device)
+    model(x0)                                      # warm-up: the first call includes one-time setup
+    _sync(device)
+ 
+    total, n = 0.0, 0
+    for batch in dl:
+        x = batch[0].to(device)
+        _sync(device)
+        t0 = time.perf_counter()
+        model(x)
+        _sync(device)
+        total += time.perf_counter() - t0
+        n += x.shape[0]
+    return 1000 * total / n
 
 #---------------------------------------------------------------------------
 # Training function - adapt use num_iters instd. of num_epochs
 #---------------------------------------------------------------------------
 
-def train(model, train_dl, val_dl, optimizer, criterion, num_epochs, device, save_path ="best_model.pth"): # num_iters and eval_every instd. of num_epochs
+def train(model, train_dl, val_dl, optimizer, criterion, num_epochs, device, save_dir ="checkpoints"): # num_iters and eval_every instd. of num_epochs
     model.to(device)
+    os.makedirs(save_dir, exist_ok=True)
+    torch.save(model.state_dict(), os.path.join(save_dir, "epoch0.pth"))
+    
     stats = []
-    best_val_loss = float("inf")
  
     for epoch in range(1, num_epochs + 1):
- 
+
+        _sync(device); t0 = time.perf_counter()
         train_loss = train_epoch(train_dl, model, optimizer, criterion, device)
- 
+        _sync(device); t1 = time.perf_counter()
         val_loss = validate_epoch(val_dl, model, criterion, device)
+        _sync(device); t2 = time.perf_counter()
  
         print(
             f"Epoch {epoch}/{num_epochs} | "
             f"train loss = {train_loss:.4f} | "
-            f"val loss = {val_loss:.4f}"
+            f"val loss = {val_loss:.4f}| "
+            f"time: train {t1 - t0:.1f} s, val {t2 - t1:.1f} s"
         )
  
         stats.append({
             "epoch": epoch,
             "train_loss": float(train_loss),
-            "val_loss": float(val_loss)
+            "val_loss": float(val_loss),
+            "train_time_s": t1-t0,
+            "val_time_s": t2-t1,
         })
  
-        # save best model
-        if val_loss < best_val_loss:
-            best_val_loss = val_loss
-            torch.save(model.state_dict(), save_path)
+        torch.save(model.state_dict(), os.path.join(save_dir, f"epcoh{epoch}.pth"))
  
     return stats
