@@ -12,4 +12,8 @@ La structure des fichiers sur votre ordi doit être:
 │
 ├── project_notebook.ipynb
 ├── SeasFire_module.py
+├── model.py
+├── loss.py
+├── train.py
+├── config.py
 ```
