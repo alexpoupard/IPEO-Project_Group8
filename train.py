@@ -59,20 +59,26 @@ def training_step(batch, model, optimizer, criterion, device):
     return loss
  
 
-# Training epoch from ex9_solution.ipynb
+# Training iterations (inst. of epochs as in ex9_solution.ipynb)
 #---------------------------------------------------------------------------
  
-def train_epoch(train_dl, model, optimizer, criterion, device):
+def infinite(dl):
+    """Go through the DataLoader again and again (reshuffled on every pass), so training can run for any number of iterations."""
+    while True:
+        for batch in dl:
+            yield batch
+ 
+ 
+def train_iterations(batches, n_iters, model, optimizer, criterion, device):
  
     losses = []
  
-    for batch in tqdm(train_dl, desc='training'):
-        loss = training_step(batch, model, optimizer, criterion, device)
+    for _ in tqdm(range(n_iters), desc='training', mininterval=1.0, leave=False):
+        loss = training_step(next(batches), model, optimizer, criterion, device)
         losses.append(loss.item())
  
     # return averaged losses
     return np.mean(losses)
-
     
 #---------------------------------------------------------------------------
 # Validation & prediction step from ex9_solution.ipynb
@@ -93,10 +99,10 @@ def prediction_step(batch, model, criterion, device):
     return loss
  
  
-def validate_epoch(val_dl, model, criterion, device):
+def validate(val_dl, model, criterion, device):
     losses = []
  
-    for batch in tqdm(val_dl, desc='validation'):
+    for batch in tqdm(val_dl, desc='validation', mininterval=1.0, leave=False):
         loss = prediction_step(batch, model, criterion, device)
         losses.append(loss.item())
  
@@ -127,39 +133,44 @@ def inference_time(model, dl, device):
     return 1000 * total / n
 
 #---------------------------------------------------------------------------
-# Training function - adapt use num_iters instd. of num_epochs
+# Training function
 #---------------------------------------------------------------------------
 
-def train(model, train_dl, val_dl, optimizer, criterion, num_epochs, device, save_dir ="checkpoints"): # num_iters and eval_every instd. of num_epochs
+def train(model, train_dl, val_dl, optimizer, criterion, num_iters, eval_every, device, save_dir ="checkpoints"): # num_iters and eval_every instd. of num_epochs
     model.to(device)
     os.makedirs(save_dir, exist_ok=True)
-    torch.save(model.state_dict(), os.path.join(save_dir, "epoch0.pth"))
-    
-    stats = []
- 
-    for epoch in range(1, num_epochs + 1):
+    torch.save(model.state_dict(), os.path.join(save_dir, "iter0.pth"))
 
+    batches = infinite(train_dl)
+    stats = []
+    done = 0
+ 
+    while done < num_iters:
+        n = min(eval_every, num_iters - done)      # the last interval can be shorter
+ 
         _sync(device); t0 = time.perf_counter()
-        train_loss = train_epoch(train_dl, model, optimizer, criterion, device)
+        train_loss = train_iterations(batches, n, model, optimizer, criterion, device)
         _sync(device); t1 = time.perf_counter()
-        val_loss = validate_epoch(val_dl, model, criterion, device)
+        val_loss = validate(val_dl, model, criterion, device)
         _sync(device); t2 = time.perf_counter()
+        done += n
  
         print(
-            f"Epoch {epoch}/{num_epochs} | "
+            f"Iteration {done}/{num_iters} ({done / len(train_dl):.1f} epochs) | "
             f"train loss = {train_loss:.4f} | "
-            f"val loss = {val_loss:.4f}| "
+            f"val loss = {val_loss:.4f} | "
             f"time: train {t1 - t0:.1f} s, val {t2 - t1:.1f} s"
         )
  
         stats.append({
-            "epoch": epoch,
-            "train_loss": float(train_loss),
+            "iter": done,
+            "epochs_seen": done / len(train_dl),   # how many passes over this training set the model has seen
+            "train_loss": float(train_loss),       # mean over the iterations since the previous validation
             "val_loss": float(val_loss),
-            "train_time_s": t1-t0,
-            "val_time_s": t2-t1,
+            "train_time_s": t1 - t0,
+            "val_time_s": t2 - t1,
         })
  
-        torch.save(model.state_dict(), os.path.join(save_dir, f"epcoh{epoch}.pth"))
+        torch.save(model.state_dict(), os.path.join(save_dir, f"iter{done}.pth"))
  
     return stats
