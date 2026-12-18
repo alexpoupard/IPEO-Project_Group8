@@ -1,11 +1,10 @@
-# This class prepocesses the SeasFire dataset
-
 from torch.utils.data import Dataset
 
 import os
 import numpy as np
 import torch
 import glob 
+import pandas as pd
 
 
 class SeasFireDataset(Dataset):
@@ -52,8 +51,8 @@ class SeasFireDataset(Dataset):
         103.92264751567228,   # lon
     ], dtype=np.float32)
 
-
-    def __init__(self, data_root, split="train"):
+    # Constructor
+    def __init__(self, data_root, split="train", regions=None, exclude=None, region_table=None, region_column="continent"):
         self.folder = os.path.join(data_root, split) # Folder containing all the year folders for the split (train, val or test)
 
         paths = glob.glob(os.path.join(self.folder, "*", "*_inputs.npy")) # Ex: 'seas_npy_update/train/2002/0_inputs.npy'
@@ -65,9 +64,57 @@ class SeasFireDataset(Dataset):
         if len(self.data) == 0:
             raise FileNotFoundError(f"No *_inputs.npy files found in {self.folder}")
 
+        # Optional filtering by region (needs the table made by build_tile_regions)
+        if regions is not None or exclude is not None:
+            self.data = self._filter_by_region(regions, exclude, region_table, region_column)
+            
+
+    def _filter_by_region(self, regions, exclude, region_table, region_column):
+        # Default location of the table: <split>/<split>_tile_regions.csv
+        if region_table is None:
+            split = os.path.basename(self.folder)
+            region_table = os.path.join(self.folder, f"{split}_tile_regions.csv")
+        if not os.path.exists(region_table):
+            raise FileNotFoundError(f"Region table not found: {region_table}. Run build_tile_regions first.")
+
+        table = pd.read_csv(region_table)
+        if region_column not in table.columns:
+            raise ValueError(f"Column '{region_column}' not in the table. Available: {list(table.columns)}")
+
+        # Accept a single string as well as a list
+        regions = [regions] if isinstance(regions, str) else regions
+        exclude = [exclude] if isinstance(exclude, str) else exclude
+
+        # Catch typos instead of silently matching nothing
+        valid = sorted(table[region_column].dropna().unique())
+        for name in (regions or []) + (exclude or []):
+            if name not in valid:
+                raise ValueError(f"Unknown {region_column} '{name}'. Valid values: {valid}")
+
+        # The table must cover every tile found on disk
+        missing = set(self.data) - set(table["rel_path"])
+        if missing:
+            raise ValueError(f"{len(missing)} tiles are not in the region table, rebuild it with overwrite=True.")
+
+        keep = pd.Series(True, index=table.index)
+        if regions is not None:
+            keep &= table[region_column].isin(regions)
+        if exclude is not None:
+            keep &= ~table[region_column].isin(exclude)      # unlabelled (NaN) tiles are kept here
+
+        keep_paths = set(table.loc[keep, "rel_path"])
+        filtered = [p for p in self.data if p in keep_paths]  # keeps the sorted order
+
+        if len(filtered) == 0:
+            raise ValueError("No tile left after filtering.")
+            
+        return filtered
+        
+
     # How many samples there are
     def __len__(self):
         return len(self.data)
+        
 
     def __getitem__(self, idx):
         rel = self.data[idx]
