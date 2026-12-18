@@ -16,4 +16,7 @@ La structure des fichiers sur votre ordi doit être:
 ├── loss.py
 ├── train.py
 ├── config.py
+├── evaluation_temporary.ipynb
+├── evaluation2.py
+├── batch_select2.py
 ```
