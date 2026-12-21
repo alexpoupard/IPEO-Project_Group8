@@ -232,7 +232,7 @@ def quali_eval(dataset, model, indices, device,
 
         # 5. Error map
         error_cmap = ListedColormap([
-            "white",       # True Negative
+            "yellow",       # True Negative
             "green",       # True Positive
             "red",         # False Positive
             "blue",        # False Negative
@@ -245,7 +245,7 @@ def quali_eval(dataset, model, indices, device,
         axs[4].set_title("Prediction errors")
         from matplotlib.patches import Patch
         axs[4].legend(handles=[Patch(facecolor=c, edgecolor="black", label=l)
-                              for c,l in zip(["white","green","red","blue","gray"],
+                              for c,l in zip(["yellow","green","red","blue","gray"],
                                               ["TN","TP","FP","FN","Ignored"])],
                       loc="upper center", bbox_to_anchor=(0.5,-0.02), ncol=2, fontsize=8)
 
