@@ -258,3 +258,87 @@ def quali_eval(dataset, model, indices, device,
         plt.show()    
 
 
+
+def build_region_masks(mapping, dataset, mask_type="continent"):
+    """
+    Build geographical pixel masks for regional evaluation.
+
+    Parameters
+    ----------
+    mapping : pandas DataFrame
+        CSV mapping containing rel_path and geographical columns.
+    dataset : Dataset
+        Dataset in the same order as the mapping.
+    mask_type : str
+        One of: "continent", "country", "subregion".
+
+    Returns
+    -------
+    dict
+        Dictionary mapping region names to boolean masks (N, H, W).
+    """
+
+    # Select the geographical column
+    available_types = {
+        "continent": "continent",
+        "country": "country",
+        "subregion": "subregion"
+    }
+
+    if mask_type not in available_types:
+        raise ValueError(
+            f"Unknown mask_type '{mask_type}'. "
+            f"Choose from {list(available_types)}."
+        )
+
+    column = available_types[mask_type]
+
+    if column not in mapping.columns:
+        raise ValueError(f"Column '{column}' not found in mapping.")
+
+    # Check dataset and mapping lengths
+    if len(mapping) != len(dataset):
+        raise ValueError(
+            f"Length mismatch: mapping has {len(mapping)} rows, "
+            f"dataset has {len(dataset)} samples."
+        )
+
+    # Check exact file ordering
+    csv_paths = mapping["rel_path"].astype(str).tolist()
+    dataset_paths = [str(path) for path in dataset.data]
+
+    if csv_paths != dataset_paths:
+        for i, (csv_path, dataset_path) in enumerate(
+            zip(csv_paths, dataset_paths)
+        ):
+            if csv_path != dataset_path:
+                raise ValueError(
+                    f"File order mismatch at index {i}: "
+                    f"CSV='{csv_path}', dataset='{dataset_path}'"
+                )
+
+        raise ValueError("CSV and dataset file ordering does not match.")
+
+    # Get spatial dimensions from one dataset sample
+    _, target = dataset[0]
+    height, width = target.shape
+
+    # Create one mask per geographical region
+    region_masks = {}
+
+    for region in mapping[column].dropna().unique():
+
+        tile_mask = mapping[column].to_numpy() == region
+
+        pixel_mask = np.broadcast_to(
+            tile_mask[:, None, None],
+            (len(dataset), height, width)
+        )
+
+        region_masks[region] = pixel_mask
+
+    print(f"Created {len(region_masks)} {mask_type} masks.")
+    print(f"Unclassified tiles: {mapping[column].isna().sum()}")
+
+    return region_masks
+
